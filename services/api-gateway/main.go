@@ -13,7 +13,7 @@ import (
 )
 
 var (
-	httpAddr = env.GetString("HTTP_ADDR", ":8081")
+	httpAddr = env.GetString("HTTP_ADDR", ":8084")
 )
 
 func main() {
@@ -22,6 +22,8 @@ func main() {
 	mux := http.NewServeMux()
 
 	mux.HandleFunc("POST /trip/preview", handleTripPreview)
+	mux.HandleFunc("/ws/drivers", handleDriversWebSocket)
+	mux.HandleFunc("/ws/riders", handleRidersWebSocket)
 
 	server := &http.Server{
 		Addr:    httpAddr,
@@ -30,18 +32,18 @@ func main() {
 
 	serverErrors := make(chan error, 1)
 
-	go func ()  {
+	go func() {
 		log.Printf("Server listening on %s", httpAddr)
 		serverErrors <- server.ListenAndServe()
 	}()
-	
+
 	shutdown := make(chan os.Signal, 1)
-	signal.Notify(shutdown, os.Interrupt, syscall.SIGTERM)	
-	
+	signal.Notify(shutdown, os.Interrupt, syscall.SIGTERM)
+
 	select {
-	case err := <- serverErrors:
+	case err := <-serverErrors:
 		log.Printf("Error stating the server %v", err)
-	case signal := <- shutdown:
+	case signal := <-shutdown:
 		log.Printf("Server is shutting down due to %v signal", signal)
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
